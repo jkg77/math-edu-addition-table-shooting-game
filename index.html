@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>气球加法挑战</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+
+      body,
+      html {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #87ceeb; /* 天空蓝兜底 */
+      }
+
+      #gameCanvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+
+      #ui-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 2;
+        pointer-events: none; /* 让点击穿透到Canvas，除非点在按钮上 */
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      /* 通用按钮样式 */
+      .btn {
+        pointer-events: auto;
+        background: linear-gradient(to bottom, #ffd700, #ffa500);
+        border: 4px solid #fff;
+        border-radius: 15px;
+        padding: 15px 30px;
+        font-size: 24px;
+        font-weight: bold;
+        color: #fff;
+        text-shadow: 2px 2px 2px rgba(0, 0, 0, 0.3);
+        cursor: pointer;
+        box-shadow: 0 6px 0 #cd8500, 0 10px 10px rgba(0, 0, 0, 0.2);
+        transition: transform 0.1s, box-shadow 0.1s;
+        margin: 10px;
+        text-align: center;
+      }
+      .btn:active {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 #cd8500, 0 4px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      /* 模式选择按钮特殊颜色 */
+      .btn-mode {
+        background: linear-gradient(to bottom, #4caf50, #2e7d32);
+        box-shadow: 0 6px 0 #1b5e20, 0 10px 10px rgba(0, 0, 0, 0.2);
+      }
+      .btn-mode:active {
+        box-shadow: 0 2px 0 #1b5e20, 0 4px 4px rgba(0, 0, 0, 0.2);
+      }
+      .btn-mode.selected {
+        border-color: #ffff00;
+        transform: scale(1.05);
+      }
+
+      .btn-speed {
+        background: linear-gradient(to bottom, #2196f3, #1565c0);
+        box-shadow: 0 6px 0 #0d47a1, 0 10px 10px rgba(0, 0, 0, 0.2);
+      }
+      .btn-speed:active {
+        box-shadow: 0 2px 0 #0d47a1, 0 4px 4px rgba(0, 0, 0, 0.2);
+      }
+      .btn-speed.selected {
+        border-color: #ffff00;
+        transform: scale(1.05);
+      }
+
+      .btn-start {
+        background: linear-gradient(to bottom, #ff4081, #c2185b);
+        box-shadow: 0 6px 0 #880e4f, 0 10px 10px rgba(0, 0, 0, 0.2);
+        width: 200px;
+        font-size: 32px;
+      }
+      .btn-start:active {
+        box-shadow: 0 2px 0 #880e4f, 0 4px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      /* 屏幕中心容器 */
+      .screen-center {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.8);
+        pointer-events: auto;
+        backdrop-filter: blur(5px);
+      }
+
+      h1 {
+        font-size: 40px;
+        color: #333;
+        text-shadow: 2px 2px 0 #fff;
+        margin-bottom: 20px;
+        text-align: center;
+      }
+
+      .section-title {
+        font-size: 20px;
+        color: #555;
+        margin-top: 15px;
+        margin-bottom: 5px;
+      }
+
+      .row {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+
+      /* 游戏界面 */
+      #hud {
+        display: flex;
+        justify-content: space-between;
+        padding: 20px;
+        font-size: 28px;
+        font-weight: bold;
+        color: #333;
+        text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.8);
+      }
+
+      #controls {
+        display: flex;
+        justify-content: center;
+        padding-bottom: 30px;
+        pointer-events: auto;
+        gap: 20px;
+      }
+
+      .answer-btn {
+        background: #fff;
+        border: 4px solid #333;
+        color: #333;
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        font-size: 32px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        box-shadow: 0 5px 0 #ccc;
+      }
+      .answer-btn:active {
+        transform: translateY(4px);
+        box-shadow: 0 1px 0 #ccc;
+        background-color: #eee;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      #level-feedback {
+        position: absolute;
+        top: 40%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 48px;
+        font-weight: bold;
+        text-shadow: 2px 2px 0 #fff;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.5s;
+        text-align: center;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+      <!-- 头部信息栏 -->
+      <div id="hud" class="hidden">
+        <div id="hud-score">得分: 0</div>
+        <div></div>
+        <!-- 占位 -->
+      </div>
+
+      <!-- 反馈文字 -->
+      <div id="level-feedback"></div>
+
+      <!-- 底部答案按钮区 -->
+      <div id="controls" class="hidden">
+        <div class="btn answer-btn" id="btn-opt-0">?</div>
+        <div class="btn answer-btn" id="btn-opt-1">?</div>
+        <div class="btn answer-btn" id="btn-opt-2">?</div>
+      </div>
+
+      <!-- 主菜单 -->
+      <div id="main-menu" class="screen-center">
+        <h1>🎈 气球加法挑战 🎈</h1>
+
+        <div class="section-title">选择难度</div>
+        <div class="row">
+          <div
+            class="btn btn-mode selected"
+            onclick="selectDifficulty(10, this)"
+          >
+            10以内
+          </div>
+          <div class="btn btn-mode" onclick="selectDifficulty(100, this)">
+            100以内
+          </div>
+        </div>
+
+        <div class="section-title">选择速度</div>
+        <div class="row">
+          <div class="btn btn-speed" onclick="selectSpeed('slow', 0.5, this)">
+            慢速
+          </div>
+          <div
+            class="btn btn-speed selected"
+            onclick="selectSpeed('medium', 1.0, this)"
+          >
+            中速
+          </div>
+          <div class="btn btn-speed" onclick="selectSpeed('fast', 1.8, this)">
+            快速
+          </div>
+        </div>
+
+        <div style="margin-top: 30px">
+          <div class="btn btn-start" onclick="startGame()">开始游戏</div>
+        </div>
+      </div>
+
+      <!-- 游戏结束 -->
+      <div id="game-over" class="hidden screen-center">
+        <h1>游戏结束</h1>
+        <div
+          id="final-score"
+          style="font-size: 32px; margin-bottom: 20px; color: #333"
+        >
+          总得分: 0
+        </div>
+        <div
+          id="encouragement"
+          style="font-size: 24px; color: #555; margin-bottom: 30px"
+        >
+          加油！
+        </div>
+        <div class="btn btn-start" onclick="showMenu()">再玩一次</div>
+      </div>
+    </div>
+
+    <script>
+      /**
+       * 游戏配置与状态
+       */
+      const config = {
+        difficulty: 10, // 10 或 100
+        speedMultiplier: 1.0,
+        gravity: 0, // 不使用重力，使用匀速下降
+      };
+
+      const state = {
+        mode: "MENU", // MENU, PLAYING, GAMEOVER
+        score: 0,
+        question: null, // { a, b, ans, options: [] }
+        balloon: null, // { x, y, r, color, speed }
+        particles: [], // 爆炸效果例子
+        lastTime: 0,
+      };
+
+      // DOM 元素
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const uiMainMenu = document.getElementById("main-menu");
+      const uiGameOver = document.getElementById("game-over");
+      const uiHud = document.getElementById("hud");
+      const uiControls = document.getElementById("controls");
+      const elScore = document.getElementById("hud-score");
+      const elFinalScore = document.getElementById("final-score");
+      const elEncouragement = document.getElementById("encouragement");
+      const elFeedback = document.getElementById("level-feedback");
+      const btnOptions = [
+        document.getElementById("btn-opt-0"),
+        document.getElementById("btn-opt-1"),
+        document.getElementById("btn-opt-2"),
+      ];
+
+      // 颜色库
+      const BALLOON_COLORS = [
+        "#FF5252",
+        "#FFEB3B",
+        "#448AFF",
+        "#69F0AE",
+        "#E040FB",
+      ];
+
+      /**
+       * 音效管理器 (使用 Web Audio API)
+       */
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+      function playTone(freq, type, duration, vol = 0.1) {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+        gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(
+          0.01,
+          audioCtx.currentTime + duration
+        );
+
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      }
+
+      function playSound(name) {
+        switch (name) {
+          case "pop":
+            playTone(400, "triangle", 0.1, 0.3);
+            setTimeout(() => playTone(600, "sine", 0.05, 0.2), 50);
+            break;
+          case "correct":
+            playTone(523.25, "sine", 0.1, 0.2); // C5
+            setTimeout(() => playTone(659.25, "sine", 0.1, 0.2), 100); // E5
+            setTimeout(() => playTone(783.99, "sine", 0.2, 0.2), 200); // G5
+            break;
+          case "wrong":
+            playTone(150, "sawtooth", 0.3, 0.3);
+            setTimeout(() => playTone(100, "sawtooth", 0.3, 0.3), 200);
+            break;
+          case "gameover":
+            playTone(300, "sine", 0.5, 0.3);
+            setTimeout(() => playTone(200, "sine", 0.5, 0.3), 400);
+            break;
+        }
+      }
+
+      /**
+       * 游戏初始化与辅助函数
+       */
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      function randomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      // 菜单交互
+      function selectDifficulty(diff, el) {
+        config.difficulty = diff;
+        document
+          .querySelectorAll(".btn-mode")
+          .forEach((b) => b.classList.remove("selected"));
+        el.classList.add("selected");
+      }
+
+      function selectSpeed(mode, mult, el) {
+        config.speedMultiplier = mult;
+        document
+          .querySelectorAll(".btn-speed")
+          .forEach((b) => b.classList.remove("selected"));
+        el.classList.add("selected");
+      }
+
+      function showMenu() {
+        state.mode = "MENU";
+        uiMainMenu.classList.remove("hidden");
+        uiGameOver.classList.add("hidden");
+        uiHud.classList.add("hidden");
+        uiControls.classList.add("hidden");
+        elFeedback.style.opacity = 0;
+        // 清空所有残留实体
+        state.balloon = null;
+        state.particles = [];
+      }
+
+      function startGame() {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        state.mode = "PLAYING";
+        state.score = 0;
+        state.particles = [];
+
+        uiMainMenu.classList.add("hidden");
+        uiGameOver.classList.add("hidden");
+        uiHud.classList.remove("hidden");
+        uiControls.classList.remove("hidden");
+
+        updateHud();
+        spawnBalloon();
+
+        state.lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+      }
+
+      function gameOver() {
+        state.mode = "GAMEOVER";
+        playSound("gameover");
+
+        elFinalScore.innerText = `总得分: ${state.score}`;
+        elEncouragement.innerText =
+          state.score > 5 ? "太棒了！继续保持！" : "没关系，再试一次！";
+
+        uiGameOver.classList.remove("hidden");
+        uiControls.classList.add("hidden");
+      }
+
+      /**
+       * 游戏逻辑核心
+       */
+      function spawnBalloon() {
+        // 生成题目
+        let a, b;
+        if (config.difficulty === 10) {
+          const sum = randomInt(2, 10);
+          a = randomInt(1, sum - 1);
+          b = sum - a;
+        } else {
+          a = randomInt(10, 50);
+          b = randomInt(10, 49); // 保证和在100以内
+        }
+
+        const ans = a + b;
+
+        // 生成选项
+        let opts = [ans];
+        while (opts.length < 3) {
+          let offset = randomInt(1, 5) * (Math.random() > 0.5 ? 1 : -1);
+          let fake = ans + offset;
+          if (fake > 0 && !opts.includes(fake)) {
+            opts.push(fake);
+          }
+        }
+        // 打乱选项
+        opts.sort(() => Math.random() - 0.5);
+
+        state.question = { a, b, ans, options: opts };
+
+        // 更新按钮显示
+        btnOptions.forEach((btn, idx) => {
+          btn.textContent = opts[idx];
+          // 移除旧事件
+          btn.onclick = () => handleAnswer(opts[idx]);
+          btn.ontouchstart = (e) => {
+            e.preventDefault();
+            handleAnswer(opts[idx]);
+          };
+        });
+
+        // 创建气球实体
+        // 速度根据屏幕高度调整。假设基准高度 800px 下，中速 100px/s
+        // speedMultiplier 0.5, 1.0, 1.8
+        const baseSpeed = (canvas.height / 8) * config.speedMultiplier; // 大概8秒到底
+
+        state.balloon = {
+          x: canvas.width / 2,
+          y: -60, // 从屏幕外开始
+          r: 50,
+          color: BALLOON_COLORS[randomInt(0, BALLOON_COLORS.length - 1)],
+          text: `${a} + ${b}`,
+          speed: baseSpeed / 60, // per frame approx
+        };
+      }
+
+      function handleAnswer(selectedVal) {
+        if (state.mode !== "PLAYING") return;
+
+        if (selectedVal === state.question.ans) {
+          // Correct
+          state.score++;
+          updateHud();
+          playSound("correct");
+          createExplosion(
+            state.balloon.x,
+            state.balloon.y,
+            state.balloon.color
+          );
+
+          // Show feedback text
+          showFeedback(
+            `${state.question.a} + ${state.question.b} = ${state.question.ans}`,
+            "#4CAF50"
+          );
+
+          // Respawn
+          spawnBalloon();
+        } else {
+          // Wrong
+          playSound("wrong");
+          showFeedback("答案不对哦", "#F44336");
+          gameOver();
+        }
+      }
+
+      function updateHud() {
+        elScore.innerText = `得分: ${state.score}`;
+      }
+
+      function showFeedback(text, color) {
+        elFeedback.textContent = text;
+        elFeedback.style.color = color;
+        elFeedback.style.opacity = 1;
+
+        // 简单的浮动动画重置
+        elFeedback.style.transform = "translate(-50%, -50%) scale(1.0)";
+
+        // 稍后淡出
+        requestAnimationFrame(() => {
+          elFeedback.style.transform = "translate(-50%, -80%) scale(1.2)";
+        });
+
+        setTimeout(() => {
+          elFeedback.style.opacity = 0;
+        }, 1000);
+      }
+
+      function createExplosion(x, y, color) {
+        for (let i = 0; i < 15; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 5 + 2;
+          state.particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1.0,
+            color: color,
+            r: Math.random() * 5 + 2,
+          });
+        }
+      }
+
+      /**
+       * 渲染与主循环
+       */
+      function drawBackground() {
+        // 画天空
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, "#87CEEB"); // SkyBlue
+        grad.addColorStop(1, "#E0F7FA"); // Lighter blue
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 画云朵装饰 (简单画几个圆)
+        ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+        ctx.beginPath();
+        ctx.arc(100, 100, 40, 0, Math.PI * 2);
+        ctx.arc(150, 110, 50, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(canvas.width - 100, 150, 60, 0, Math.PI * 2);
+        ctx.arc(canvas.width - 160, 170, 40, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 画草地
+        ctx.fillStyle = "#81C784";
+        ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+        ctx.fillStyle = "#66BB6A";
+        ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+      }
+
+      function drawBalloon(b) {
+        if (!b) return;
+
+        // 绳子
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y + b.r);
+        ctx.quadraticCurveTo(
+          b.x + Math.sin(performance.now() / 200) * 10,
+          b.y + b.r + 30,
+          b.x,
+          b.y + b.r + 60
+        );
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 气球本体
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+
+        // 也是个渐变色
+        const grad = ctx.createRadialGradient(
+          b.x - b.r / 3,
+          b.y - b.r / 3,
+          b.r / 10,
+          b.x,
+          b.y,
+          b.r
+        );
+        grad.addColorStop(0, "#fff");
+        grad.addColorStop(0.3, b.color);
+        grad.addColorStop(1, adjustColor(b.color, -30));
+
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // 文字
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 32px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(0,0,0,0.5)";
+        ctx.shadowBlur = 4;
+        ctx.fillText(b.text + " = ?", b.x, b.y);
+        ctx.shadowBlur = 0; // reset
+      }
+
+      function drawParticles() {
+        for (let p of state.particles) {
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1.0;
+        }
+      }
+
+      // 辅助：变暗颜色
+      function adjustColor(color, amount) {
+        return (
+          "#" +
+          color
+            .replace(/^#/, "")
+            .replace(/../g, (color) =>
+              (
+                "0" +
+                Math.min(
+                  255,
+                  Math.max(0, parseInt(color, 16) + amount)
+                ).toString(16)
+              ).substr(-2)
+            )
+        );
+      }
+
+      function gameLoop(timestamp) {
+        if (state.mode !== "PLAYING") {
+          // 即使不在游戏中，也可以画背景
+          // 但这里我们简单点，停止循环或者暂停
+          if (state.mode === "MENU") {
+            // 可以在background画点动画
+          }
+        }
+
+        const dt = timestamp - state.lastTime;
+        state.lastTime = timestamp;
+
+        // 1. Update
+        if (state.mode === "PLAYING" && state.balloon) {
+          state.balloon.y += state.balloon.speed;
+
+          // 摇摆效果
+          state.balloon.x = canvas.width / 2 + Math.sin(timestamp / 500) * 10;
+
+          // 碰撞检测：到底底部按钮区域
+          // 按钮区域大概在 height - 120 左右，简单判读 y > height - 150
+          const dangerY = canvas.height - 180;
+          if (state.balloon.y + state.balloon.r > dangerY) {
+            playSound("wrong");
+            gameOver();
+          }
+        }
+
+        // Update particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          let p = state.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.02;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+
+        // 2. Draw
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawBackground();
+
+        if (state.mode !== "MENU") {
+          drawBalloon(state.balloon);
+          drawParticles();
+        }
+
+        if (state.mode === "PLAYING" || state.particles.length > 0) {
+          requestAnimationFrame(gameLoop);
+        }
+      }
+
+      // 初始画一次背景
+      drawBackground();
+    </script>
+  </body>
+</html>
